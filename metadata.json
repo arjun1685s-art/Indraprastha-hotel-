@@ -1,0 +1,6 @@
+{
+  "name": "Indraprastha Hotel — Pure Vegetarian Restaurant OS",
+  "description": "Complete digital menu, QR table ordering, Waiter, Kitchen KOT, POS, billing integration, WhatsApp notifications, and Admin system for Indraprastha Hotel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
