@@ -64,6 +64,9 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
   const [allTableQrs, setAllTableQrs] = useState<Array<{ id: number; tableNumber: string; capacity: number; menuUrl: string; qrDataUrl: string }>>([]);
   const [copiedQr, setCopiedQr] = useState(false);
   const [staticMode, setStaticMode] = useState(false);
+  const [restaurantName, setRestaurantName] = useState('Indraprastha Hotel');
+  const [restaurantTagline, setRestaurantTagline] = useState('Pure Vegetarian Hotel · 100% Vegetarian Kitchen');
+  const [qrOrderingEnabled, setQrOrderingEnabled] = useState(true);
 
   const buildClientTableQr = useCallback(async (table: RestaurantTable) => {
     const baseUrl = `${window.location.origin}${window.location.pathname}`;
@@ -106,11 +109,17 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
 
     try {
       const data = await apiFetch<{
+        restaurantName?: string;
+        restaurantTagline?: string;
+        qrOrderingEnabled?: boolean;
         categories: Category[];
         dishes: Dish[];
         tables: RestaurantTable[];
       }>('/api/public/bootstrap');
       setStaticMode(false);
+      if (data.restaurantName) setRestaurantName(data.restaurantName);
+      if (data.restaurantTagline) setRestaurantTagline(data.restaurantTagline);
+      if (typeof data.qrOrderingEnabled === 'boolean') setQrOrderingEnabled(data.qrOrderingEnabled);
       setCategories(data.categories);
       setDishes(data.dishes);
       setTables(data.tables);
@@ -385,7 +394,7 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
           <a href="#top" className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
             <IndraprasthaLogo className="w-8 h-8" />
             <span className="text-lg sm:text-xl font-display font-bold tracking-tight text-emerald-950">
-              Indraprastha Hotel
+              {restaurantName}
             </span>
           </a>
 
@@ -434,9 +443,7 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-xs font-medium text-emerald-900">
                 <PureVegIcon className="w-4 h-4" />
-                <span>Pure Vegetarian Hotel</span>
-                <span aria-hidden="true">·</span>
-                <span>100% Vegetarian Kitchen</span>
+                <span>{restaurantTagline}</span>
               </div>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold text-emerald-950 leading-[1.12] text-balance">
@@ -1094,9 +1101,14 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
                     <Clock className="w-3.5 h-3.5" />
                     Taxes & final GST invoice are calculated at billing settlement.
                   </p>
+                  {!qrOrderingEnabled && (
+                    <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
+                      Direct QR self-ordering is temporarily paused by management. Please use Call Waiter to place your order.
+                    </div>
+                  )}
                   <button
                     type="submit"
-                    disabled={placingOrder || !selectedTable}
+                    disabled={placingOrder || !selectedTable || !qrOrderingEnabled}
                     className="w-full py-3 px-4 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-sm font-semibold transition-colors disabled:opacity-60"
                   >
                     {placingOrder ? 'Sending Order to Kitchen...' : `Place Order for ${selectedTable?.table_number}`}

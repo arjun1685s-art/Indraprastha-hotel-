@@ -287,8 +287,9 @@ app.get('/api/public/bootstrap', (_req, res) => {
     .all();
 
   res.json({
-    restaurantName: 'Indraprastha Hotel',
-    restaurantTagline: 'Pure Vegetarian Hotel',
+    restaurantName: getSetting('restaurant_name', 'Indraprastha Hotel'),
+    restaurantTagline: getSetting('restaurant_tagline', 'Pure Vegetarian Hotel'),
+    qrOrderingEnabled: getSetting('qr_ordering_enabled', 'true') === 'true',
     categories,
     dishes,
     tables,
@@ -395,6 +396,11 @@ app.get('/api/public/tables/qr-all', async (req, res) => {
 });
 
 app.post('/api/public/orders', async (req, res) => {
+  if (getSetting('qr_ordering_enabled', 'true') !== 'true') {
+    res.status(403).json({ error: 'QR table self-ordering is currently paused. Please call your waiter to place an order.' });
+    return;
+  }
+
   const { table_id, items, special_instructions, customer_phone } = req.body as {
     table_id?: number;
     items?: Array<{ dish_id: number; quantity: number; special_instructions?: string }>;
@@ -1414,8 +1420,11 @@ app.get('/api/admin/overview', authenticateToken, requireRole(['admin']), (_req,
   const kots = db
     .prepare('SELECT k.*, t.table_number, o.order_number FROM kots k JOIN tables t ON t.id = k.table_id JOIN orders o ON o.id = k.order_id ORDER BY k.id DESC LIMIT 100')
     .all();
+  const serviceRequests = db
+    .prepare('SELECT sr.*, t.table_number FROM service_requests sr JOIN tables t ON t.id = sr.table_id ORDER BY sr.id DESC LIMIT 50')
+    .all();
 
-  res.json({ categories, dishes, tables, staff, orders, kots });
+  res.json({ categories, dishes, tables, staff, orders, kots, serviceRequests });
 });
 
 // Categories CRUD
@@ -1674,6 +1683,36 @@ app.get('/api/admin/tables/:id/qr', authenticateToken, requireRole(['admin', 'wa
   res.json({ tableNumber: table.table_number, qrToken: table.qr_token, menuUrl, qrDataUrl });
 });
 
+app.post('/api/admin/tables/:id/regenerate-qr', authenticateToken, requireRole(['admin']), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id);
+  const table = db.prepare('SELECT id, table_number FROM tables WHERE id = ?').get(id) as
+    | { id: number; table_number: string }
+    | undefined;
+  if (!table) {
+    res.status(404).json({ error: 'Table not found.' });
+    return;
+  }
+  const newToken = `INDRA-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+  db.prepare('UPDATE tables SET qr_token = ? WHERE id = ?').run(newToken, id);
+  logAudit(req.user!, 'REGENERATE_QR', 'table', id, `Rotated QR token for ${table.table_number}`);
+  broadcastToStaff('table:updated', { tableId: id });
+  res.json(db.prepare('SELECT t.*, u.full_name as waiter_name FROM tables t LEFT JOIN users u ON u.id = t.assigned_waiter_id WHERE t.id = ?').get(id));
+});
+
+app.delete('/api/admin/tables/:id', authenticateToken, requireRole(['admin']), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id);
+  const usedInOrders = (db.prepare('SELECT COUNT(*) as c FROM orders WHERE table_id = ?').get(id) as { c: number }).c;
+  if (usedInOrders > 0) {
+    res.status(400).json({ error: 'Cannot delete a table with order history. Set its status to vacant instead.' });
+    return;
+  }
+  db.prepare('DELETE FROM service_requests WHERE table_id = ?').run(id);
+  db.prepare('DELETE FROM tables WHERE id = ?').run(id);
+  logAudit(req.user!, 'DELETE_TABLE', 'table', id, `Deleted table #${id}`);
+  broadcastToStaff('table:updated', { tableId: id });
+  res.json({ ok: true });
+});
+
 // Order Cancellation (Admin)
 app.post('/api/admin/orders/:id/cancel', authenticateToken, requireRole(['admin']), (req: AuthedRequest, res) => {
   const id = Number(req.params.id);
@@ -1779,12 +1818,39 @@ app.put('/api/admin/staff/:id', authenticateToken, requireRole(['admin']), (req:
   res.json(db.prepare('SELECT id, username, full_name, role, permissions_json, is_active, created_at FROM users WHERE id = ?').get(id));
 });
 
+app.delete('/api/admin/staff/:id', authenticateToken, requireRole(['admin']), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id);
+  if (id === req.user!.id) {
+    res.status(400).json({ error: 'You cannot remove your own active admin account.' });
+    return;
+  }
+  const hasRefs =
+    (db.prepare('SELECT COUNT(*) as c FROM orders WHERE waiter_id = ?').get(id) as { c: number }).c > 0 ||
+    (db.prepare('SELECT COUNT(*) as c FROM payments WHERE processed_by = ?').get(id) as { c: number }).c > 0;
+  if (hasRefs) {
+    db.prepare('UPDATE users SET is_active = 0 WHERE id = ?').run(id);
+    logAudit(req.user!, 'DISABLE_STAFF', 'user', id, 'Deactivated staff account with historical records');
+    res.json({ ok: true, deactivated: true });
+    return;
+  }
+  db.prepare('UPDATE tables SET assigned_waiter_id = NULL WHERE assigned_waiter_id = ?').run(id);
+  db.prepare('DELETE FROM users WHERE id = ?').run(id);
+  logAudit(req.user!, 'DELETE_STAFF', 'user', id, `Deleted staff #${id}`);
+  res.json({ ok: true });
+});
+
 // Integration & Notification Settings (Secrets never exposed in plaintext)
 app.get('/api/admin/settings', authenticateToken, requireRole(['admin']), (_req, res) => {
   const billingApiKey = getSetting('billing_api_key', '');
   const waToken = getSetting('whatsapp_access_token', '');
 
   res.json({
+    restaurant_name: getSetting('restaurant_name', 'Indraprastha Hotel'),
+    restaurant_tagline: getSetting('restaurant_tagline', 'Pure Vegetarian Hotel · 100% Vegetarian Kitchen'),
+    restaurant_gstin: getSetting('restaurant_gstin', ''),
+    restaurant_address: getSetting('restaurant_address', 'Heritage Dining Hall, Pure Vegetarian Hospitality'),
+    restaurant_upi_id: getSetting('restaurant_upi_id', ''),
+    qr_ordering_enabled: getSetting('qr_ordering_enabled', 'true') === 'true',
     siren_enabled: getSetting('siren_enabled', 'true') === 'true',
     siren_sound_style: getSetting('siren_sound_style', 'classic_siren'),
     siren_repeat_seconds: Number(getSetting('siren_repeat_seconds', '12')) || 12,
@@ -1809,6 +1875,12 @@ app.get('/api/admin/settings', authenticateToken, requireRole(['admin']), (_req,
 app.put('/api/admin/settings', authenticateToken, requireRole(['admin']), (req: AuthedRequest, res) => {
   const body = req.body as Record<string, unknown>;
   const plainKeys = [
+    'restaurant_name',
+    'restaurant_tagline',
+    'restaurant_gstin',
+    'restaurant_address',
+    'restaurant_upi_id',
+    'qr_ordering_enabled',
     'siren_enabled',
     'siren_sound_style',
     'siren_repeat_seconds',
@@ -1839,7 +1911,8 @@ app.put('/api/admin/settings', authenticateToken, requireRole(['admin']), (req: 
     setSetting('whatsapp_access_token', body.whatsapp_access_token.trim());
   }
 
-  logAudit(req.user!, 'UPDATE_SETTINGS', 'integration_settings', 'global', 'Updated notification, billing, and WhatsApp configuration');
+  logAudit(req.user!, 'UPDATE_SETTINGS', 'integration_settings', 'global', 'Updated restaurant, notification, billing, and WhatsApp configuration');
+  broadcastMenuUpdate();
   broadcastToStaff('settings:updated', {
     sirenConfig: {
       enabled: getSetting('siren_enabled', 'true') === 'true',
@@ -1848,6 +1921,66 @@ app.put('/api/admin/settings', authenticateToken, requireRole(['admin']), (req: 
     },
   });
   res.json({ ok: true });
+});
+
+app.post('/api/admin/settings/test-billing', authenticateToken, requireRole(['admin']), async (_req, res) => {
+  const mode = getSetting('billing_integration_mode', 'rest_api');
+  if (mode === 'desktop_bridge') {
+    res.json({
+      ok: true,
+      message: 'Desktop Bridge / Tally XML Export mode is active. Ready to export GST vouchers from POS.',
+    });
+    return;
+  }
+  const baseUrl = getSetting('billing_api_base_url', '').trim().replace(/\/+$/, '');
+  const apiKey = getSetting('billing_api_key', '').trim();
+  if (!baseUrl) {
+    res.status(400).json({ error: 'Enter an HTTPS Billing API Base URL and save settings before testing.' });
+    return;
+  }
+  try {
+    const response = await fetch(baseUrl, {
+      method: 'GET',
+      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      signal: AbortSignal.timeout(5000),
+    });
+    res.json({
+      ok: response.ok,
+      message: `Billing endpoint responded with HTTP ${response.status}.`,
+    });
+  } catch (err) {
+    res.status(502).json({ error: `Could not reach billing API: ${(err as Error).message}` });
+  }
+});
+
+app.post('/api/admin/settings/test-whatsapp', authenticateToken, requireRole(['admin']), async (_req, res) => {
+  const phoneNumberId = getSetting('whatsapp_phone_number_id', '').trim();
+  const token = getSetting('whatsapp_access_token', '').trim();
+  if (!phoneNumberId || !token) {
+    res.status(400).json({ error: 'Save your numeric Meta Phone Number ID and Permanent Access Token first.' });
+    return;
+  }
+  try {
+    const response = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    const data = (await response.json().catch(() => ({}))) as { display_phone_number?: string; error?: { message?: string } };
+    if (!response.ok) {
+      const msg =
+        response.status === 404
+          ? 'Meta Graph API HTTP 404: Double-check your numeric Meta Phone Number ID.'
+          : data.error?.message || `Meta Graph API HTTP ${response.status}`;
+      res.status(400).json({ error: msg });
+      return;
+    }
+    res.json({
+      ok: true,
+      message: `Connected to Meta WhatsApp Cloud API (${data.display_phone_number || phoneNumberId}).`,
+    });
+  } catch (err) {
+    res.status(502).json({ error: `WhatsApp verification failed: ${(err as Error).message}` });
+  }
 });
 
 // Reports & CSV Export

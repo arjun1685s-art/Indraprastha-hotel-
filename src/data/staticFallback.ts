@@ -13,10 +13,18 @@ export const STATIC_CATEGORIES: Category[] = [
 
 const IMG_THALI = 'src/assets/images/hero_indraprastha_thali_1796213088390.jpg';
 const IMG_DOSA = 'src/assets/images/dish_masala_dosa_1796213087696.jpg';
+const IMG_IDLI = 'src/assets/images/dish_idli_vada_1796217585150.jpg';
 const IMG_PANEER = 'src/assets/images/dish_paneer_tikka_masala_1796213088680.jpg';
+const IMG_DAL_NAAN = 'src/assets/images/dish_dal_naan_1796217585082.jpg';
+const IMG_BIRYANI = 'src/assets/images/dish_veg_biryani_1796217585898.jpg';
 const IMG_NOODLES = 'src/assets/images/dish_veg_hakka_noodles_1796213089672.jpg';
+const IMG_CHILLI = 'src/assets/images/dish_chilli_paneer_1796217604965.jpg';
 const IMG_SAMOSA = 'src/assets/images/dish_samosa_chaat_1796213089306.jpg';
+const IMG_COFFEE = 'src/assets/images/dish_filter_coffee_1796217584496.jpg';
+const IMG_SHIKANJI = 'src/assets/images/dish_mint_shikanji_1796217585909.jpg';
 const IMG_DESSERT = 'src/assets/images/dish_gulab_jamun_lassi_1796213089617.jpg';
+const IMG_HALWA = 'src/assets/images/dish_moong_halwa_1796217586592.jpg';
+const IMG_BANANA = 'src/assets/images/dish_banana_bhojanam_1796217605818.jpg';
 
 export const STATIC_DISHES: Dish[] = [
   {
@@ -41,7 +49,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Kanchipuram Idli Vada Platter',
     description:
       'Steamed fluffy rice cakes paired with crisp medu vada, aromatic drumstick sambar, and fresh coconut chutney.',
-    image_url: IMG_DOSA,
+    image_url: IMG_IDLI,
     original_price: 150,
     discount_price: null,
     prep_time_mins: 10,
@@ -86,7 +94,7 @@ export const STATIC_DISHES: Dish[] = [
     name: '24-Hour Slow-Simmered Dal Makhani',
     description:
       'Whole black urad lentils slow-cooked overnight with white butter, fresh cream, and roasted cumin tempering.',
-    image_url: IMG_PANEER,
+    image_url: IMG_DAL_NAAN,
     original_price: 280,
     discount_price: null,
     prep_time_mins: 15,
@@ -101,7 +109,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Tandoori Butter Garlic Naan Basket',
     description:
       'Assortment of blistered tandoori garlic naan, lachha paratha, and crisp missi roti brushed with cultured butter.',
-    image_url: IMG_PANEER,
+    image_url: IMG_DAL_NAAN,
     original_price: 165,
     discount_price: null,
     prep_time_mins: 10,
@@ -116,7 +124,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Subz Dum Handi Biryani',
     description:
       'Aged basmati rice layered with seasonal vegetables, saffron milk, caramelized onions, and whole garam masala, served with burhani raita.',
-    image_url: IMG_THALI,
+    image_url: IMG_BIRYANI,
     original_price: 320,
     discount_price: 290,
     prep_time_mins: 20,
@@ -146,7 +154,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Crispy Veg Manchurian Gravy',
     description:
       'Golden vegetable dumplings tossed in a rich ginger-garlic, coriander stem, and dark soy reduction.',
-    image_url: IMG_NOODLES,
+    image_url: IMG_CHILLI,
     original_price: 260,
     discount_price: 235,
     prep_time_mins: 16,
@@ -161,7 +169,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Chilli Paneer Dry (Indo-Chinese)',
     description:
       'Crisp cottage cheese tossed with crunchy capsicum, red chillies, scallions, and tangy black bean glaze.',
-    image_url: IMG_NOODLES,
+    image_url: IMG_CHILLI,
     original_price: 295,
     discount_price: null,
     prep_time_mins: 15,
@@ -236,7 +244,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Kumbakonam Degree Filter Coffee',
     description:
       'Freshly brewed Chikmagalur dark roast decoction frothed with farm-fresh A2 milk in traditional brass davara tumbler.',
-    image_url: '',
+    image_url: IMG_COFFEE,
     original_price: 85,
     discount_price: null,
     prep_time_mins: 5,
@@ -251,7 +259,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Adrak Elaichi Masala Chai',
     description:
       'Assam CTC tea simmered with crushed ginger root, green cardamom pods, and whole milk.',
-    image_url: '',
+    image_url: IMG_COFFEE,
     original_price: 70,
     discount_price: null,
     prep_time_mins: 6,
@@ -266,7 +274,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Mint Pudina Nimbu Shikanji',
     description:
       'Sparkling fresh lime cooler muddled with garden mint, roasted jeera, and Himalayan black salt.',
-    image_url: '',
+    image_url: IMG_SHIKANJI,
     original_price: 95,
     discount_price: null,
     prep_time_mins: 5,
@@ -296,7 +304,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Shahi Malai Rasmalai',
     description:
       'Delicate cottage cheese medallions soaked in chilled saffron-infused thickened milk with slivered almonds.',
-    image_url: IMG_DESSERT,
+    image_url: IMG_HALWA,
     original_price: 160,
     discount_price: null,
     prep_time_mins: 6,
@@ -311,7 +319,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Warm Moong Dal Halwa',
     description:
       'Slow-roasted yellow lentils cooked in pure desi ghee, khoya, cardamom, and toasted dry fruits.',
-    image_url: '',
+    image_url: IMG_HALWA,
     original_price: 185,
     discount_price: null,
     prep_time_mins: 12,
@@ -341,7 +349,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Dakshin Banana Leaf Bhojanam',
     description:
       'Traditional South Indian meal served on fresh banana leaf with steamed ponni rice, sambar, rasam, kootu, poriyal, avial, appalam, curd, and payasam.',
-    image_url: IMG_THALI,
+    image_url: IMG_BANANA,
     original_price: 380,
     discount_price: null,
     prep_time_mins: 18,
@@ -386,7 +394,7 @@ export const STATIC_DISHES: Dish[] = [
     name: 'Jain No-Onion No-Garlic Special Platter',
     description:
       'Pure sattvik preparation featuring Raw Banana Kofta, Moong Dal Tadka, Jeera Rice, and Phulkas prepared strictly in dedicated utensils.',
-    image_url: IMG_THALI,
+    image_url: IMG_BANANA,
     original_price: 360,
     discount_price: null,
     prep_time_mins: 18,
