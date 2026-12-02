@@ -64,17 +64,14 @@ async function dispatchWhatsAppText(
         VALUES (?, ?, ?, ?, ?, 'sent', ?)
       `).run(recipient, messageType, orderId, billId, messageBody, data.messages[0].id);
     } else {
+      const detail =
+        response.status === 404
+          ? 'Meta Graph API HTTP 404: Verify your numeric Meta Phone Number ID in Admin Settings (do not enter your mobile number here).'
+          : data.error?.message || `Meta Graph API HTTP ${response.status}`;
       db.prepare(`
         INSERT INTO whatsapp_logs (recipient_phone, message_type, order_id, bill_id, payload_preview, delivery_status, error_detail)
         VALUES (?, ?, ?, ?, ?, 'failed', ?)
-      `).run(
-        recipient,
-        messageType,
-        orderId,
-        billId,
-        messageBody,
-        data.error?.message || `Meta Graph API HTTP ${response.status}`
-      );
+      `).run(recipient, messageType, orderId, billId, messageBody, detail);
     }
   } catch (err) {
     db.prepare(`

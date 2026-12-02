@@ -56,6 +56,19 @@ export function resolveAssetUrl(url: string | null | undefined): string {
   return url;
 }
 
+export function buildWhatsAppUrl(phone?: string | null, message?: string): string {
+  const digits = String(phone || '').replace(/[^\d]/g, '');
+  const normalized = digits.length === 10 ? `91${digits}` : digits;
+  const params = new URLSearchParams();
+  if (normalized) {
+    params.set('phone', normalized);
+  }
+  if (message) {
+    params.set('text', message);
+  }
+  return `https://api.whatsapp.com/send?${params.toString()}`;
+}
+
 export function formatINR(amount: number | string | null | undefined): string {
   const num = Number(amount || 0);
   return `₹${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

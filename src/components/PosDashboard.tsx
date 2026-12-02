@@ -4,6 +4,7 @@ import {
   Download,
   FileSpreadsheet,
   GitMerge,
+  MessageCircle,
   Plus,
   Printer,
   Receipt,
@@ -12,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AuthUser, BillRecord, Dish, OrderRecord, RestaurantTable } from '../types.ts';
-import { apiDownloadBlob, apiFetch, formatINR } from '../utils/api.ts';
+import { apiDownloadBlob, apiFetch, buildWhatsAppUrl, formatINR } from '../utils/api.ts';
 import { IndraprasthaLogo, PureVegIcon } from './BrandMark.tsx';
 
 interface PosDashboardProps {
@@ -696,6 +697,31 @@ export function PosDashboard({ token, user, refreshSignal }: PosDashboardProps) 
                           <Printer className="w-3.5 h-3.5" />
                           Print
                         </button>
+                        <a
+                          href={buildWhatsAppUrl(
+                            linkedOrder?.customer_phone || customerPhone,
+                            [
+                              `*Indraprastha Hotel — Pure Vegetarian*`,
+                              `Bill #: ${bill.bill_number} · ${bill.table_number || ''}`,
+                              ...(linkedOrder?.items || []).map(
+                                (it) => `• ${it.quantity}x ${it.dish_name} — ${formatINR(it.unit_price * it.quantity)}`
+                              ),
+                              `Subtotal: ${formatINR(bill.subtotal)}`,
+                              bill.discount_amount > 0 ? `Discount: -${formatINR(bill.discount_amount)}` : '',
+                              `GST / Tax: ${formatINR(bill.tax_amount)}`,
+                              `*Grand Total: ${formatINR(bill.total_amount)}*`,
+                              `Payment: ${bill.payment_status || 'Unpaid'}`,
+                            ]
+                              .filter(Boolean)
+                              .join('\n')
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-700/30 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          WhatsApp
+                        </a>
                         <button
                           type="button"
                           onClick={() => apiDownloadBlob(`/api/pos/bills/${bill.id}/tally-xml`, `${bill.bill_number}.xml`, token)}
@@ -855,7 +881,7 @@ export function PosDashboard({ token, user, refreshSignal }: PosDashboardProps) 
               </div>
             </div>
 
-            <div className="flex gap-3 no-print">
+            <div className="flex gap-2 no-print">
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -864,6 +890,26 @@ export function PosDashboard({ token, user, refreshSignal }: PosDashboardProps) 
                 <Printer className="w-4 h-4" />
                 Print / Save PDF
               </button>
+              <a
+                href={buildWhatsAppUrl(
+                  printBill.order?.customer_phone || customerPhone,
+                  [
+                    `*Indraprastha Hotel — Pure Vegetarian*`,
+                    `Bill #: ${printBill.bill.bill_number} · ${printBill.bill.table_number || ''}`,
+                    ...(printBill.order?.items || []).map(
+                      (it) => `• ${it.quantity}x ${it.dish_name} — ${formatINR(it.unit_price * it.quantity)}`
+                    ),
+                    `Grand Total: ${formatINR(printBill.bill.total_amount)}`,
+                    `Payment: ${printBill.bill.payment_status || 'Unpaid'}`,
+                  ].join('\n')
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2.5 rounded-xl border border-emerald-700/30 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-sm font-semibold inline-flex items-center gap-1.5"
+              >
+                <MessageCircle className="w-4 h-4" />
+                WhatsApp
+              </a>
               <button
                 type="button"
                 onClick={() =>

@@ -7,6 +7,7 @@ import {
   Copy,
   Droplets,
   HelpCircle,
+  MessageCircle,
   Minus,
   Plus,
   Printer,
@@ -21,7 +22,7 @@ import {
 import QRCode from 'qrcode';
 import { STATIC_CATEGORIES, STATIC_DISHES, STATIC_TABLES } from '../data/staticFallback.ts';
 import type { Category, Dish, OrderRecord, RestaurantTable, ServiceRequest } from '../types.ts';
-import { apiFetch, formatINR, resolveAssetUrl } from '../utils/api.ts';
+import { apiFetch, buildWhatsAppUrl, formatINR, resolveAssetUrl } from '../utils/api.ts';
 import { DishIllustrationFallback, IndraprasthaLogo, PureVegIcon } from './BrandMark.tsx';
 import { QrScannerModal } from './QrScannerModal.tsx';
 
@@ -846,6 +847,29 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
                         </div>
                       ))}
                     </div>
+
+                    <div className="pt-2 flex justify-end">
+                      <a
+                        href={buildWhatsAppUrl(
+                          order.customer_phone,
+                          [
+                            `*Indraprastha Hotel — Pure Vegetarian*`,
+                            `Order: ${order.order_number} (${order.table_number})`,
+                            ...order.items.map(
+                              (i) => `• ${i.quantity}x ${i.dish_name} (${formatINR(i.unit_price * i.quantity)})`
+                            ),
+                            `Total: ${formatINR(order.total_amount)}`,
+                            `Status: ${order.status}`,
+                          ].join('\n')
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-700/30 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold transition-colors"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        Open in WhatsApp
+                      </a>
+                    </div>
                   </div>
                 );
               })}
@@ -1115,8 +1139,20 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
                 className="flex-1 py-2.5 rounded-xl border border-stone-300 text-stone-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-stone-50"
               >
                 <Copy className="w-3.5 h-3.5" />
-                {copiedQr ? 'Link Copied' : 'Copy Table Link'}
+                {copiedQr ? 'Link Copied' : 'Copy Link'}
               </button>
+              <a
+                href={buildWhatsAppUrl(
+                  '',
+                  `Indraprastha Hotel — Pure Vegetarian Menu (${tableQr.tableNumber}): ${tableQr.menuUrl}`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 py-2.5 rounded-xl border border-emerald-700/30 bg-emerald-50 text-emerald-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-emerald-100"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                WhatsApp
+              </a>
               <button
                 type="button"
                 onClick={() => window.print()}

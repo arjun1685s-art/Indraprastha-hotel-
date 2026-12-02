@@ -29,6 +29,10 @@ export default defineConfig(() => {
           }
           if (fs.existsSync(distDir)) {
             fs.writeFileSync(path.join(distDir, '.nojekyll'), '');
+            const root404 = path.resolve(rootDir, '404.html');
+            if (fs.existsSync(root404)) {
+              fs.copyFileSync(root404, path.join(distDir, '404.html'));
+            }
             const docsDir = path.resolve(rootDir, 'docs');
             fs.rmSync(docsDir, {recursive: true, force: true});
             fs.cpSync(distDir, docsDir, {recursive: true, force: true});

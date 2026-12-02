@@ -5,6 +5,7 @@ import {
   Database,
   Download,
   Edit3,
+  MessageCircle,
   Plus,
   Printer,
   QrCode,
@@ -17,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Category, Dish, KotRecord, OrderRecord, RestaurantTable, StaffRole } from '../types.ts';
-import { apiDownloadBlob, apiFetch, formatINR } from '../utils/api.ts';
+import { apiDownloadBlob, apiFetch, buildWhatsAppUrl, formatINR } from '../utils/api.ts';
 import { playStaffSiren, unlockStaffAudio } from '../utils/siren.ts';
 import { PureVegIcon } from './BrandMark.tsx';
 
@@ -913,7 +914,23 @@ export function AdminDashboard({ token, refreshSignal }: AdminDashboardProps) {
                 </label>
 
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">Restaurant WhatsApp Number (with country code)</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-medium text-stone-700">Restaurant WhatsApp Number (with country code)</label>
+                    {settings.whatsapp_restaurant_number.trim() && (
+                      <a
+                        href={buildWhatsAppUrl(
+                          settings.whatsapp_restaurant_number,
+                          'Hello from Indraprastha Hotel — Pure Vegetarian Hotel.'
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 hover:underline"
+                      >
+                        <MessageCircle className="w-3 h-3" />
+                        Open WhatsApp Chat
+                      </a>
+                    )}
+                  </div>
                   <input
                     type="text"
                     value={settings.whatsapp_restaurant_number}
@@ -923,11 +940,14 @@ export function AdminDashboard({ token, refreshSignal }: AdminDashboardProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">Meta Phone Number ID</label>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                    Meta Phone Number ID (Numeric ID from Meta App Dashboard)
+                  </label>
                   <input
                     type="text"
                     value={settings.whatsapp_phone_number_id}
                     onChange={(e) => setSettings({ ...settings, whatsapp_phone_number_id: e.target.value })}
+                    placeholder="e.g. 412345678901234"
                     className="w-full px-3 py-2 rounded-lg border border-stone-300 text-sm"
                   />
                 </div>

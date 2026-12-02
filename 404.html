@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Indraprastha Hotel — Redirecting...</title>
+    <script>
+      (function () {
+        var loc = window.location;
+        var search = loc.search || '';
+        var hash = loc.hash || '';
+        var target = '/' + search + hash;
+        if (loc.hostname.endsWith('.github.io')) {
+          var parts = loc.pathname.split('/').filter(Boolean);
+          if (parts.length >= 1) {
+            var base = '/' + parts[0] + '/';
+            fetch(base + 'docs/index.html', { method: 'HEAD' })
+              .then(function (res) {
+                if (res.ok && parts[1] === 'docs') {
+                  loc.replace(base + 'docs/' + search + hash);
+                } else {
+                  loc.replace(base + search + hash);
+                }
+              })
+              .catch(function () {
+                loc.replace(base + search + hash);
+              });
+            return;
+          }
+        }
+        loc.replace(target);
+      })();
+    </script>
+  </head>
+  <body style="font-family:system-ui,sans-serif;background:#FAF9F6;color:#1c1917;padding:32px">
+    <p>Redirecting to Indraprastha Hotel...</p>
+  </body>
+</html>
