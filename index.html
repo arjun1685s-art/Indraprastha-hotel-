@@ -16,5 +16,30 @@
   <body class="bg-[#FAF9F6] text-stone-900 antialiased selection:bg-emerald-900 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      window.setTimeout(function () {
+        if (window.__INDRAPRASTHA_MOUNTED__) return;
+        var root = document.getElementById('root');
+        if (!root || root.childElementCount > 0) return;
+        fetch('./docs/index.html', { method: 'HEAD' })
+          .then(function (res) {
+            if (res.ok) {
+              var path = window.location.pathname.replace(/\/index\.html$/i, '');
+              var base = path.endsWith('/') ? path : path + '/';
+              window.location.replace(base + 'docs/' + window.location.search + window.location.hash);
+              return;
+            }
+            throw new Error('Missing built bundle');
+          })
+          .catch(function () {
+            root.innerHTML =
+              '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;background:#FAF9F6;color:#1c1917">' +
+              '<div style="max-width:480px;background:#fff;border:1px solid #e7e5e4;border-radius:16px;padding:28px;box-shadow:0 4px 16px rgba(0,0,0,0.06)">' +
+              '<h1 style="margin:0 0 8px;font-size:22px;color:#064e3b">Indraprastha Hotel</h1>' +
+              '<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#57534e">This Vite application needs a built static bundle. In GitHub <strong>Settings → Pages</strong>, set Source to <strong>GitHub Actions</strong> or select the <strong>/docs</strong> folder on your branch.</p>' +
+              '</div></div>';
+          });
+      }, 900);
+    </script>
   </body>
 </html>

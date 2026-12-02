@@ -40,6 +40,8 @@ class RootErrorBoundary extends React.Component<{children: React.ReactNode}, Err
   }
 }
 
+(window as unknown as {__INDRAPRASTHA_MOUNTED__?: boolean}).__INDRAPRASTHA_MOUNTED__ = true;
+
 createRoot(document.getElementById('root')!).render(
   <RootErrorBoundary>
     <App />

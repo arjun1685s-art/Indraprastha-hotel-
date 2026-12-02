@@ -12,8 +12,8 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so relative URLs like
-      // "src/assets/images/..." still resolve in production builds. Do not remove.
+      // Copies src/assets into dist/ and mirrors dist/ to docs/ so both
+      // GitHub Actions and branch-based GitHub Pages deployments work cleanly.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -26,6 +26,12 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          if (fs.existsSync(distDir)) {
+            fs.writeFileSync(path.join(distDir, '.nojekyll'), '');
+            const docsDir = path.resolve(rootDir, 'docs');
+            fs.rmSync(docsDir, {recursive: true, force: true});
+            fs.cpSync(distDir, docsDir, {recursive: true, force: true});
           }
         },
       },
