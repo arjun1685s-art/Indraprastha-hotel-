@@ -18,8 +18,10 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
+import QRCode from 'qrcode';
+import { STATIC_CATEGORIES, STATIC_DISHES, STATIC_TABLES } from '../data/staticFallback.ts';
 import type { Category, Dish, OrderRecord, RestaurantTable, ServiceRequest } from '../types.ts';
-import { apiFetch, formatINR } from '../utils/api.ts';
+import { apiFetch, formatINR, resolveAssetUrl } from '../utils/api.ts';
 import { DishIllustrationFallback, IndraprasthaLogo, PureVegIcon } from './BrandMark.tsx';
 import { QrScannerModal } from './QrScannerModal.tsx';
 
@@ -60,22 +62,32 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
   const [allQrOpen, setAllQrOpen] = useState(false);
   const [allTableQrs, setAllTableQrs] = useState<Array<{ id: number; tableNumber: string; capacity: number; menuUrl: string; qrDataUrl: string }>>([]);
   const [copiedQr, setCopiedQr] = useState(false);
+  const [staticMode, setStaticMode] = useState(false);
+
+  const buildClientTableQr = useCallback(async (table: RestaurantTable) => {
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const menuUrl = `${baseUrl}?table=${encodeURIComponent(table.qr_token)}`;
+    const qrDataUrl = await QRCode.toDataURL(menuUrl, {
+      width: 320,
+      margin: 2,
+      color: { dark: '#064e3b', light: '#ffffff' },
+    });
+    return {
+      id: table.id,
+      tableNumber: table.table_number,
+      capacity: table.capacity,
+      qrToken: table.qr_token,
+      menuUrl,
+      qrDataUrl,
+    };
+  }, []);
 
   const loadBootstrap = useCallback(async () => {
-    try {
-      const data = await apiFetch<{
-        categories: Category[];
-        dishes: Dish[];
-        tables: RestaurantTable[];
-      }>('/api/public/bootstrap');
-      setCategories(data.categories);
-      setDishes(data.dishes);
-      setTables(data.tables);
-
+    const matchTableFromUrl = (list: RestaurantTable[]) => {
       const urlParams = new URLSearchParams(window.location.search);
       const tableParam = urlParams.get('table');
       if (tableParam) {
-        const matched = data.tables.find(
+        const matched = list.find(
           (t) =>
             t.qr_token.toLowerCase() === tableParam.toLowerCase() ||
             t.table_number.toLowerCase() === tableParam.toLowerCase() ||
@@ -86,34 +98,75 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
           return;
         }
       }
-      if (data.tables.length > 0) {
-        setSelectedTable((prev) => prev || data.tables[0]);
+      if (list.length > 0) {
+        setSelectedTable((prev) => prev || list[0]);
       }
+    };
+
+    try {
+      const data = await apiFetch<{
+        categories: Category[];
+        dishes: Dish[];
+        tables: RestaurantTable[];
+      }>('/api/public/bootstrap');
+      setStaticMode(false);
+      setCategories(data.categories);
+      setDishes(data.dishes);
+      setTables(data.tables);
+      matchTableFromUrl(data.tables);
+    } catch {
+      setStaticMode(true);
+      setCategories(STATIC_CATEGORIES);
+      setDishes(STATIC_DISHES);
+      setTables(STATIC_TABLES);
+      matchTableFromUrl(STATIC_TABLES);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  const loadTableSession = useCallback(async (tableIdOrToken: string | number) => {
-    try {
-      const [res, qrRes] = await Promise.all([
-        apiFetch<{
-          table: RestaurantTable;
-          orders: OrderRecord[];
-          serviceRequests: ServiceRequest[];
-        }>(`/api/public/table/${encodeURIComponent(String(tableIdOrToken))}`),
-        apiFetch<{ tableNumber: string; qrToken: string; menuUrl: string; qrDataUrl: string }>(
-          `/api/public/table/${encodeURIComponent(String(tableIdOrToken))}/qr`
-        ).catch(() => null),
-      ]);
-      setSelectedTable(res.table);
-      setTableOrders(res.orders);
-      setTableServiceRequests(res.serviceRequests);
-      if (qrRes) setTableQr(qrRes);
-    } catch {
-      // ignore transient error
-    }
-  }, []);
+  const loadTableSession = useCallback(
+    async (tableIdOrToken: string | number) => {
+      if (staticMode) {
+        const matched = tables.find(
+          (t) => String(t.id) === String(tableIdOrToken) || t.qr_token === String(tableIdOrToken)
+        );
+        if (matched) {
+          const qr = await buildClientTableQr(matched);
+          setTableQr(qr);
+        }
+        return;
+      }
+
+      try {
+        const [res, qrRes] = await Promise.all([
+          apiFetch<{
+            table: RestaurantTable;
+            orders: OrderRecord[];
+            serviceRequests: ServiceRequest[];
+          }>(`/api/public/table/${encodeURIComponent(String(tableIdOrToken))}`),
+          apiFetch<{ tableNumber: string; qrToken: string; menuUrl: string; qrDataUrl: string }>(
+            `/api/public/table/${encodeURIComponent(String(tableIdOrToken))}/qr`
+          ).catch(() => null),
+        ]);
+        setSelectedTable(res.table);
+        setTableOrders(res.orders);
+        setTableServiceRequests(res.serviceRequests);
+        if (qrRes) {
+          setTableQr(qrRes);
+        } else {
+          setTableQr(await buildClientTableQr(res.table));
+        }
+      } catch {
+        // Fallback to local QR generation if backend becomes unreachable
+        const matched = tables.find((t) => String(t.id) === String(tableIdOrToken));
+        if (matched) {
+          setTableQr(await buildClientTableQr(matched));
+        }
+      }
+    },
+    [staticMode, tables, buildClientTableQr]
+  );
 
   useEffect(() => {
     loadBootstrap();
@@ -122,6 +175,8 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
   useEffect(() => {
     if (!selectedTable) return;
     loadTableSession(selectedTable.id);
+
+    if (staticMode) return;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
@@ -141,7 +196,7 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
       }
     };
     return () => ws.close();
-  }, [selectedTable?.id, loadBootstrap, loadTableSession]);
+  }, [selectedTable?.id, staticMode, loadBootstrap, loadTableSession]);
 
   const filteredDishes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -189,6 +244,57 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
     if (!selectedTable || cart.length === 0) return;
     setPlacingOrder(true);
     setFeedbackMessage(null);
+
+    if (staticMode) {
+      const now = new Date().toISOString();
+      const localId = Date.now();
+      const orderNum = `ORD-DEMO-${String(localId).slice(-4)}`;
+      const localOrder: OrderRecord = {
+        id: localId,
+        order_number: orderNum,
+        table_id: selectedTable.id,
+        table_number: selectedTable.table_number,
+        waiter_id: null,
+        waiter_name: 'Floor Waiter',
+        source: 'qr',
+        status: 'New Order',
+        cancel_reason: null,
+        special_instructions: orderNotes,
+        customer_phone: customerPhone,
+        subtotal: cartTotal,
+        discount_amount: 0,
+        tax_amount: 0,
+        total_amount: cartTotal,
+        payment_status: 'Unpaid',
+        created_at: now,
+        updated_at: now,
+        items: cart.map((c, i) => ({
+          id: localId + i,
+          order_id: localId,
+          dish_id: c.dish.id,
+          dish_name: c.dish.name,
+          unit_price:
+            c.dish.discount_price && c.dish.discount_price > 0 ? c.dish.discount_price : c.dish.original_price,
+          quantity: c.quantity,
+          special_instructions: c.specialInstructions,
+          kot_id: null,
+        })),
+        kots: [],
+        bills: [],
+      };
+      setTableOrders((prev) => [localOrder, ...prev]);
+      setCart([]);
+      setOrderNotes('');
+      setCartOpen(false);
+      setPlacingOrder(false);
+      setFeedbackMessage({
+        type: 'success',
+        text: `Preview order ${orderNum} recorded for ${selectedTable.table_number}. Deploy the Node.js server for live kitchen KOT & POS sync.`,
+      });
+      document.getElementById('order-status')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+
     try {
       const res = await apiFetch<{ order: OrderRecord; kotNumber: string }>('/api/public/orders', {
         method: 'POST',
@@ -223,6 +329,29 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
     if (!selectedTable) return;
     setSendingService(requestType);
     setFeedbackMessage(null);
+
+    if (staticMode) {
+      const localReq: ServiceRequest = {
+        id: Date.now(),
+        table_id: selectedTable.id,
+        table_number: selectedTable.table_number,
+        request_type: requestType,
+        notes: customNotes,
+        status: 'Pending',
+        acknowledged_by: null,
+        created_at: new Date().toISOString(),
+        completed_at: null,
+      };
+      setTableServiceRequests((prev) => [localReq, ...prev]);
+      if (customNotes) setOtherRequestNote('');
+      setSendingService(null);
+      setFeedbackMessage({
+        type: 'success',
+        text: `"${requestType}" logged for ${selectedTable.table_number} (preview mode — live waiter alerts activate with the Node.js server).`,
+      });
+      return;
+    }
+
     try {
       await apiFetch('/api/public/service-requests', {
         method: 'POST',
@@ -385,10 +514,19 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
                       onClick={async () => {
                         setAllQrOpen(true);
                         if (allTableQrs.length === 0) {
-                          const res = await apiFetch<{
-                            tables: Array<{ id: number; tableNumber: string; capacity: number; menuUrl: string; qrDataUrl: string }>;
-                          }>('/api/public/tables/qr-all');
-                          setAllTableQrs(res.tables);
+                          if (!staticMode) {
+                            try {
+                              const res = await apiFetch<{
+                                tables: Array<{ id: number; tableNumber: string; capacity: number; menuUrl: string; qrDataUrl: string }>;
+                              }>('/api/public/tables/qr-all');
+                              setAllTableQrs(res.tables);
+                              return;
+                            } catch {
+                              // fall through to client-side QR generation
+                            }
+                          }
+                          const generated = await Promise.all(tables.map((t) => buildClientTableQr(t)));
+                          setAllTableQrs(generated);
                         }
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold transition-colors whitespace-nowrap"
@@ -411,7 +549,7 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
 
           <div className="lg:col-span-6 relative min-h-[260px] lg:min-h-full bg-stone-100">
             <img
-              src="/src/assets/images/hero_indraprastha_thali_1796213088390.jpg"
+              src="src/assets/images/hero_indraprastha_thali_1796213088390.jpg"
               alt="Indraprastha Hotel Royal Pure Vegetarian Maharaja Thali"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
@@ -534,7 +672,7 @@ export function CustomerMenuView({ onOpenStaffPortal }: CustomerMenuViewProps) {
                         <DishIllustrationFallback categoryName={dish.category_name} dishName={dish.name} />
                       ) : (
                         <img
-                          src={dish.image_url}
+                          src={resolveAssetUrl(dish.image_url)}
                           alt={dish.name}
                           referrerPolicy="no-referrer"
                           onError={() => setFailedImages((prev) => ({ ...prev, [dish.id]: true }))}

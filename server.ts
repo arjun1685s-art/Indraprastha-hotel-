@@ -5,7 +5,6 @@ import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import QRCode from 'qrcode';
-import { createServer as createViteServer } from 'vite';
 import {
   BACKUPS_DIR,
   DB_PATH,
@@ -1993,11 +1992,14 @@ app.get('/api/admin/backups/:filename/download', authenticateToken, requireRole(
 
 async function startServer() {
   const distDir = path.resolve(process.cwd(), 'dist');
-  const isProd =
-    process.env.NODE_ENV === 'production' ||
-    (process.env.npm_lifecycle_event === 'start' && fs.existsSync(path.join(distDir, 'index.html')));
+  const isDev =
+    process.env.npm_lifecycle_event === 'dev' ||
+    process.env.NODE_ENV === 'development' ||
+    process.env.DISABLE_HMR === 'true';
+  const isProd = !isDev && fs.existsSync(path.join(distDir, 'index.html'));
 
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, allowedHosts: true },
       appType: 'spa',

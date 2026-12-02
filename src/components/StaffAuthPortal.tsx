@@ -13,6 +13,7 @@ interface StaffAuthPortalProps {
 export function StaffAuthPortal({ onAuthenticated, onBackToMenu }: StaffAuthPortalProps) {
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [initialized, setInitialized] = useState(true);
+  const [backendUnavailable, setBackendUnavailable] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -29,8 +30,14 @@ export function StaffAuthPortal({ onAuthenticated, onBackToMenu }: StaffAuthPort
 
   useEffect(() => {
     apiFetch<{ initialized: boolean }>('/api/auth/status')
-      .then((res) => setInitialized(res.initialized))
-      .catch(() => setInitialized(true))
+      .then((res) => {
+        setInitialized(res.initialized);
+        setBackendUnavailable(false);
+      })
+      .catch(() => {
+        setInitialized(true);
+        setBackendUnavailable(true);
+      })
       .finally(() => setLoadingStatus(false));
   }, []);
 
@@ -193,6 +200,11 @@ export function StaffAuthPortal({ onAuthenticated, onBackToMenu }: StaffAuthPort
             </form>
           ) : (
             <form onSubmit={handleLogin} className="space-y-4">
+              {backendUnavailable && (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+                  <strong>Static Preview Detected:</strong> Live Staff Login, Kitchen KOT, Waiter Sirens, and POS Billing require the Node.js backend (<span className="font-mono">npm start</span>). Customer Digital Menu &amp; Table QR Codes remain active.
+                </div>
+              )}
               <div className="flex items-center gap-2 text-sm font-medium text-stone-700 pb-2 border-b border-stone-100">
                 <Lock className="w-4 h-4 text-emerald-800" />
                 <span>Sign in with your Waiter, Kitchen, Billing, or Admin ID</span>

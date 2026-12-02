@@ -3,6 +3,9 @@ export async function apiFetch<T>(
   options: RequestInit = {},
   token?: string | null
 ): Promise<T> {
+  const cleanUrl = url.startsWith('/') ? url.slice(1) : url;
+  const target = url.startsWith('/api/') ? url : cleanUrl;
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
@@ -11,10 +14,17 @@ export async function apiFetch<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(target, { ...options, headers });
+  const contentType = response.headers.get('content-type') || '';
   if (!response.ok) {
-    const errBody = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errBody.error || `Request failed (${response.status})`);
+    if (contentType.includes('application/json')) {
+      const errBody = (await response.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errBody.error || `Request failed (${response.status})`);
+    }
+    throw new Error(`Request failed (${response.status})`);
+  }
+  if (!contentType.includes('application/json')) {
+    throw new Error('Backend API is not running on this host.');
   }
   return response.json() as Promise<T>;
 }
@@ -36,6 +46,14 @@ export async function apiDownloadBlob(url: string, filename: string, token: stri
   a.click();
   a.remove();
   URL.revokeObjectURL(objectUrl);
+}
+
+export function resolveAssetUrl(url: string | null | undefined): string {
+  if (!url) return '';
+  if (url.startsWith('/src/assets/')) {
+    return url.slice(1);
+  }
+  return url;
 }
 
 export function formatINR(amount: number | string | null | undefined): string {
